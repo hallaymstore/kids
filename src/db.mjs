@@ -1,0 +1,25 @@
+import pg from 'pg';
+import {DatabaseSync} from 'node:sqlite';
+const schema=[
+'CREATE TABLE IF NOT EXISTS schools (id TEXT PRIMARY KEY, name TEXT NOT NULL, region TEXT NOT NULL, code TEXT NOT NULL UNIQUE, status TEXT NOT NULL)',
+'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, role TEXT NOT NULL, school_id TEXT REFERENCES schools(id), subject TEXT, status TEXT NOT NULL, created TEXT NOT NULL)',
+'CREATE TABLE IF NOT EXISTS children (id TEXT PRIMARY KEY, parent_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, first_name TEXT NOT NULL, last_name TEXT NOT NULL, age INTEGER NOT NULL, grade TEXT NOT NULL, lang TEXT NOT NULL, consent_at TEXT NOT NULL)',
+'CREATE TABLE IF NOT EXISTS classes (id TEXT PRIMARY KEY, school_id TEXT NOT NULL REFERENCES schools(id), teacher_id TEXT NOT NULL REFERENCES accounts(id), name TEXT NOT NULL, grade TEXT NOT NULL, code TEXT NOT NULL UNIQUE)',
+'CREATE TABLE IF NOT EXISTS enrollments (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, status TEXT NOT NULL, PRIMARY KEY(child_id,class_id))',
+'CREATE TABLE IF NOT EXISTS assignments (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, title TEXT NOT NULL, subject TEXT NOT NULL, question TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, c TEXT NOT NULL, answer INTEGER NOT NULL, created TEXT NOT NULL)',
+'CREATE TABLE IF NOT EXISTS submissions (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE, score INTEGER NOT NULL, submitted TEXT NOT NULL, PRIMARY KEY(child_id,assignment_id))',
+'CREATE TABLE IF NOT EXISTS progress (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, game TEXT NOT NULL, score INTEGER NOT NULL, played TEXT NOT NULL, PRIMARY KEY(child_id,game))',
+'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, child_id TEXT REFERENCES children(id) ON DELETE CASCADE, csrf TEXT NOT NULL, expires TEXT NOT NULL)'
+];
+export async function openDb(){
+ const pool=process.env.DATABASE_URL?new pg.Pool({connectionString:process.env.DATABASE_URL,max:8}):null;
+ const local=pool?null:new DatabaseSync(process.env.DATA_PATH || (process.env.RENDER?':memory:':'kids.sqlite'));
+ if(local)local.exec('PRAGMA foreign_keys=ON');
+ const q=async(sql,args=[])=>{
+  if(pool){let i=0;return (await pool.query(sql.replace(/\?/g,()=>'$'+(++i)),args)).rows;}
+  if(/^\s*(SELECT|WITH)/i.test(sql))return local.prepare(sql).all(...args);
+  local.prepare(sql).run(...args);return [];
+ };
+ for(const s of schema)await q(s);
+ return {q,one:async(s,a=[])=>(await q(s,a))[0],persistent:!!pool||!process.env.RENDER,close:async()=>pool?pool.end():local.close()};
+}

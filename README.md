@@ -1,3 +1,28 @@
-# HALLAYM Kids
+# HALLAYM Kids — 0.3
+Multi-page school/family education pilot. Uzbek UI, milk-white/emerald Game UI, Node.js 22 + Express, PostgreSQL for deployed persistence, SQLite for local development.
 
-Oila va maktab uchun yagona ta’lim platformasi. Node.js, alohida sahifalar, rollar va maktablar bo‘yicha ajratilgan ruxsatlar.
+## Run
+```sh
+npm install
+npm start
+```
+Open http://localhost:3000. To initialize the superadmin, set ADMIN_EMAIL and a unique ADMIN_PASSWORD (at least 14 characters) in the environment **before** startup. No default credentials. Never commit secrets. Local Node 22.13+; SQLite file defaults to kids.sqlite. For Render use DATABASE_URL from PostgreSQL, not the ephemeral local disk. A free Render database is time limited; do not use it for an ongoing real school pilot. When Render has no DATABASE_URL, the app uses temporary in-memory storage and displays a demo warning. Only fictional data in demo.
+
+## Routes
+/ (landing), /register (role-specific wizard), /login, /parent, /parent/children (child wizard, consent, class join), /kids, /games, /teacher, /teacher/classes/:id, /school, /school/staff, /school/students, /admin, /admin/schools, /admin/accounts, /privacy, /health.
+
+## Walkthrough
+1. School representative registers, superadmin verifies and approves school.
+2. School rep signs in; shares school code privately with their teacher. Teacher registers with code, school verifies and approves teacher.
+3. Teacher creates class and shares its class code. Parent creates child profile and requests joining class after explicit consent. Teacher approves request.
+4. Teacher creates a single-question formative quiz. Parent opens child mode; child plays four subject games or completes assignment. Scores calculated server-side, no client score trust. Parent can exit child mode only with password.
+5. Teacher views results from own class; school views only its own students, staff and aggregate counts; admin sees platform totals and school/account approval information.
+
+## Deployment
+Render: Node service; npm install; npm start; health check /health; NODE_VERSION=22.16.0; DATABASE_URL, ADMIN_EMAIL and ADMIN_PASSWORD configured via environment. Blueprint is optional; confirm workspace and any infrastructure costs before provisioning. Do not submit real children's data before completing a privacy/security review, retention/deletion policy, operator contact, applicable local data hosting requirements, institutional approvals and backup strategy.
+
+## Android and Telegram
+Responsive web UI can be loaded in an HTTPS-only Android WebView. No APK is built. Use npm run bot with BOT_TOKEN and HTTPS PUBLIC_URL in a separate persistent process. Bot opens site via Web App button; users log in with adult account; Telegram identity authentication is not implemented. Telegram cookie behavior and native WebView still need end-to-end verification.
+
+## Scope and limitations
+Working core is formative learning, not an official electronic school journal. Four five-question games, one-question quizzes, class enrollment, real counts and scoped dashboards. Additional full curriculum, attendance, live classrooms, AI, worksheet generator, CMS, payment, media, language localization, email verification/recovery, audit log, institutional SSO, export, account deletion workflow, accessibility and load/security testing remain to be implemented. Do not present planned features as released.
