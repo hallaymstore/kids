@@ -17,14 +17,18 @@ const schema=[
 'CREATE TABLE IF NOT EXISTS quiz_results (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE, score INTEGER NOT NULL, submitted TEXT NOT NULL, PRIMARY KEY(child_id,quiz_id))'
 ];
 export async function openDb(){
- const pool=process.env.DATABASE_URL?new pg.Pool({connectionString:process.env.DATABASE_URL,max:8}):null;
- const local=pool?null:new DatabaseSync(process.env.DATA_PATH || (process.env.RENDER?':memory:':'kids.sqlite'));
+ const d1=process.env.D1_ACCOUNT_ID&&process.env.D1_DATABASE_ID&&process.env.D1_API_TOKEN;
+ const anyD1=process.env.D1_ACCOUNT_ID||process.env.D1_DATABASE_ID||process.env.D1_API_TOKEN;
+ if(anyD1&&!d1)throw new Error('Incomplete D1 configuration');
+ const pool=!d1&&process.env.DATABASE_URL?new pg.Pool({connectionString:process.env.DATABASE_URL,max:8}):null;
+ const local=pool||d1?null:new DatabaseSync(process.env.DATA_PATH || (process.env.RENDER?':memory:':'kids.sqlite'));
  if(local)local.exec('PRAGMA foreign_keys=ON');
  const q=async(sql,args=[])=>{
+  if(d1){const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(process.env.D1_ACCOUNT_ID)+'/d1/database/'+encodeURIComponent(process.env.D1_DATABASE_ID)+'/query',{method:'POST',headers:{Authorization:'Bearer '+process.env.D1_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql,params:args}),signal:AbortSignal.timeout(15000)});const data=await r.json();if(!r.ok||!data.success||!data.result?.[0]?.success)throw new Error('D1 query failed');return data.result[0].results||[];}
   if(pool){let i=0;return (await pool.query(sql.replace(/\?/g,()=>'$'+(++i)),args)).rows;}
   if(/^\s*(SELECT|WITH)/i.test(sql))return local.prepare(sql).all(...args);
   local.prepare(sql).run(...args);return [];
  };
  for(const s of schema)await q(s);
- return {q,one:async(s,a=[])=>(await q(s,a))[0],persistent:!!pool||(!process.env.RENDER&&process.env.DATA_PATH!==':memory:'),close:async()=>pool?pool.end():local.close()};
+ return {q,one:async(s,a=[])=>(await q(s,a))[0],persistent:!!d1||!!pool||(!process.env.RENDER&&process.env.DATA_PATH!==':memory:'),close:async()=>pool?pool.end():local?.close()};
 }

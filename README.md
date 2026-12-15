@@ -35,3 +35,6 @@ Temporary demo storage allows four-digit PINs for non-admin registrations. Persi
 
 ## 0.5
 Three educational simulations (small-angle pendulum, fractions and ideal resistor circuit), command-sequence robot puzzle, original synthesized piano notes, 2–20 question tests with four options, server-side scoring and class-scoped results. The lab is a simplified educational model; no physical experiments are required.
+
+## 0.5.1 remember-device sessions
+Non-admin sessions last 90 days and are extended during authenticated activity (at most once per day). Admin sessions expire after one day. Logout revokes the session. The database must persist for sessions to survive process restarts. Optional D1 adapter accepts D1_ACCOUNT_ID, D1_DATABASE_ID and D1_API_TOKEN via environment; no credentials in GitHub. For synthetic test data only, set DEMO_MODE=true. Review permission scope and local data protection before using any external DB for children's real data.

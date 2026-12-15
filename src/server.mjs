@@ -13,7 +13,11 @@ import {school,schoolStaff,schoolStudents} from './views/school.mjs';
 import {admin,adminSchools,adminAccounts} from './views/admin.mjs';
 import {layout,notice} from './views/layout.mjs';
 const db=await openDb(), {q,one}=db;
-const demoMode=!db.persistent;
+const demoMode=!db.persistent||process.env.DEMO_MODE==='true';
+const dayMs=86400000;
+const sessionLifetime=role=>role==='admin'?dayMs:90*dayMs;
+const cookieOptions=req=>({httpOnly:true,secure:!!process.env.RENDER||req.secure,sameSite:'lax',path:'/'});
+const rememberCookie=(req,res,token,role)=>res.cookie('kids_session',token,{...cookieOptions(req),maxAge:sessionLifetime(role)});
 const loginAttempts=new Map();
 const attemptWindow=15*60*1000;
 function attemptKey(email){return hashToken(email.toLowerCase());}
@@ -26,7 +30,7 @@ const envAdmin=clean(process.env.ADMIN_EMAIL,200).toLowerCase(),envPass=process.
 if(envAdmin&&envPass&&envPass.length>=14&&!(await one('SELECT id FROM accounts WHERE email=?',[envAdmin])))await q('INSERT INTO accounts(id,name,email,password,role,status,created) VALUES(?,?,?,?,?,?,?)',[id(),'Platforma administratori',envAdmin,passwordHash(envPass),'admin','active',date()]);
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"});next()});
 app.use('/assets',express.static(new URL('../public/',import.meta.url).pathname,{maxAge:'1h'}));
-app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.5.0',persistent:db.persistent})});
+app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.5.1',persistent:db.persistent})});
 app.use(express.urlencoded({extended:false,limit:'128kb'}));
 app.use(async(req,res,next)=>{
  res.set('Cache-Control','no-store');
@@ -35,7 +39,11 @@ app.use(async(req,res,next)=>{
  const s=await one('SELECT s.*,a.name,a.email,a.role,a.school_id,a.status FROM sessions s JOIN accounts a ON a.id=s.user_id WHERE s.token=? AND s.expires>?',[hashToken(raw),date()]);
  if(s&&s.status==='active'){req.user={id:s.user_id,name:s.name,email:s.email,role:s.role,school_id:s.school_id,child_id:s.child_id,csrf:s.csrf,token:s.token};if(s.child_id){req.child=await one('SELECT * FROM children WHERE id=? AND parent_id=?',[s.child_id,s.user_id]);if(!req.child)req.user=null;}}
  }
- if(raw&&!req.user){req.expiredSession=true;res.clearCookie('kids_session',{path:'/'});}
+ if(raw&&!req.user){req.expiredSession=true;res.clearCookie('kids_session',cookieOptions(req));}
+ if(req.user&&req.method==='GET'&&req.user.role!=='admin'){
+  const expiry=await one('SELECT expires FROM sessions WHERE token=?',[req.user.token]);
+  if(expiry&&Date.parse(expiry.expires)-Date.now()<89*dayMs){await q('UPDATE sessions SET expires=? WHERE token=?',[new Date(Date.now()+sessionLifetime(req.user.role)).toISOString(),req.user.token]);rememberCookie(req,res,raw,req.user.role);}
+ }
  if(req.method==='POST'){
   const origin=req.get('origin'),site=req.get('sec-fetch-site');
   const configured=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL;
@@ -55,8 +63,8 @@ const required=(req,fields)=>fields.every(f=>clean(req.body[f],500));
 const redirect=(res,path)=>res.redirect(303,path);
 async function session(req,res,user,child=null){
  if(req.user)await q('DELETE FROM sessions WHERE token=?',[req.user.token]);
- const token=id()+id();await q('INSERT INTO sessions(token,user_id,child_id,csrf,expires) VALUES(?,?,?,?,?)',[hashToken(token),user.id,child,id(),new Date(Date.now()+7*86400000).toISOString()]);
- res.cookie('kids_session',token,{httpOnly:true,secure:!!process.env.RENDER||req.secure,sameSite:'lax',path:'/',maxAge:7*86400000});
+ const token=id()+id();await q('INSERT INTO sessions(token,user_id,child_id,csrf,expires) VALUES(?,?,?,?,?)',[hashToken(token),user.id,child,id(),new Date(Date.now()+sessionLifetime(user.role)).toISOString()]);
+ rememberCookie(req,res,token,user.role);
 }
 app.get('/',(req,res)=>page(req,res,'Bilim — katta sarguzasht',landing(req.user)));
 app.get('/privacy',(req,res)=>page(req,res,'Maxfiylik',privacy()));
@@ -85,7 +93,7 @@ app.post('/login',authRate,async(req,res)=>{
  if(u.status!=='active')return fail(req,res,'Hisob hali tasdiqlanmagan yoki bloklangan.',403);
  await session(req,res,u);redirect(res,home(u));
 });
-app.post('/logout',async(req,res)=>{if(req.user?.child_id)return fail(req,res,'Bola rejimidan chiqish uchun ota-ona paroli kerak.',403);if(req.user)await q('DELETE FROM sessions WHERE token=?',[req.user.token]);res.clearCookie('kids_session',{path:'/'});redirect(res,'/')});
+app.post('/logout',async(req,res)=>{if(req.user?.child_id)return fail(req,res,'Bola rejimidan chiqish uchun ota-ona paroli kerak.',403);if(req.user)await q('DELETE FROM sessions WHERE token=?',[req.user.token]);res.clearCookie('kids_session',cookieOptions(req));redirect(res,'/')});
 app.get('/dashboard',(req,res)=>res.redirect(req.user?home(req.user):'/login'));
 app.get('/account',role('parent','teacher','school','admin'),(req,res)=>page(req,res,'Hisob',notice('Hisob: '+req.user.name+' · '+req.user.email,'/dashboard','Kabinetga qaytish')+ '<div class="panel">'+ '<form method="post" action="/logout"><input type="hidden" name="csrf" value="'+esc(req.user.csrf)+'"><button class="button ghost">Hisobdan chiqish</button></form></div>'));
 const parentData=async u=>q('SELECT c.*, (SELECT COALESCE(SUM(p.score),0) FROM progress p WHERE p.child_id=c.id) AS xp,(SELECT COUNT(*) FROM submissions s WHERE s.child_id=c.id) AS done FROM children c WHERE parent_id=? ORDER BY first_name',[u.id]);

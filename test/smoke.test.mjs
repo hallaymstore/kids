@@ -10,7 +10,7 @@ const url='http://127.0.0.1:'+port;
 function client(){let cookie='',csrf='';return async(path,body)=>{
  const r=await fetch(url+path,{redirect:'manual',headers:{...(cookie?{cookie}:{}),...(body?{'content-type':'application/x-www-form-urlencoded','origin':url,'sec-fetch-site':'same-origin'}:{})},...(body?{method:'POST',body:new URLSearchParams({...body,csrf})}:{})});
  if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];
- const text=await r.text();const match=text.match(/name="csrf" value="([a-f0-9]+)"/);if(match)csrf=match[1];return {status:r.status,text,location:r.headers.get('location')};
+ const text=await r.text();const match=text.match(/name="csrf" value="([a-f0-9]+)"/);if(match)csrf=match[1];return {status:r.status,text,location:r.headers.get('location'),setCookie:r.headers.get('set-cookie')};
  }}
 const extract=(str,re)=>{const m=str.match(re);assert.ok(m,'Missing expected data: '+re);return m[1]};
 test('real school, parent, child, teacher and admin flow',async(t)=>{
@@ -21,7 +21,7 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  assert.equal((await admin('/')).status,200);
  const pinUser=client();assert.equal((await pinUser('/register',{role:'parent',name:'PIN Demo',email:'pin@example.invalid',password:'4728',agree:'yes'})).location,'/parent/children');
  await pinUser('/parent');assert.equal((await pinUser('/logout',{})).status,303);
- assert.equal((await pinUser('/login',{email:'pin@example.invalid',password:'4728'})).location,'/parent');
+ const remembered=await pinUser('/login',{email:'pin@example.invalid',password:'4728'});assert.equal(remembered.location,'/parent');assert.match(remembered.setCookie,/Max-Age=7776000/);assert.match(remembered.setCookie,/HttpOnly/);for(let i=0;i<8;i++)assert.equal((await pinUser('/parent')).status,200);assert.equal((await pinUser('/parent/children')).status,200);assert.equal((await pinUser('/login')).location,'/parent');
  const invalid=client();for(let i=0;i<5;i++)assert.equal((await invalid('/login',{email:'locked@example.invalid',password:'1111'})).status,401);
  assert.equal((await invalid('/login',{email:'locked@example.invalid',password:'1111'})).status,429);
  const page=await fetch(url+'/register');assert.equal(page.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
