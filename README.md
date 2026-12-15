@@ -44,3 +44,5 @@ Private project portfolios, self-reported daily habits, simulated 50,000 virtual
 
 ## 0.7 Voice coach
 Five original animated characters, Uzbek narration, repeat/mute/voice controls, practice-answer feedback verified server-side, no exam-answer leakage, and preschool prompts. Browser gesture required to enable sound. Open-source OvozAI audio is generated from the pinned Apache-2.0 model at build time (`npm run voices:build`), using a natural and a pitch-adjusted cheerful voice. Optional Azure Speech key/region generate genuine Madina/Sardor audio at build time; not required for deployment. No child profile or teacher-created questions are sent to external TTS; teacher questions use device-local speech if available. See public/voice/NOTICE.txt. Audio build has a fallback, and actual voice quality needs listening tests.
+
+Voice coach follows completed practice questions with the next unanswered question after the praise audio finishes. Full lesson text is also included in the generated audio pack. The build-only ONNX package is pinned; dependency audit is recorded separately in CI.
