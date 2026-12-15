@@ -19,6 +19,11 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  assert.ok(ready,logs);
  const admin=client(), school=client(), teacher=client(), parent=client(), other=client();
  assert.equal((await admin('/')).status,200);
+ const pinUser=client();assert.equal((await pinUser('/register',{role:'parent',name:'PIN Demo',email:'pin@example.invalid',password:'4728',agree:'yes'})).location,'/parent/children');
+ await pinUser('/parent');assert.equal((await pinUser('/logout',{})).status,303);
+ assert.equal((await pinUser('/login',{email:'pin@example.invalid',password:'4728'})).location,'/parent');
+ const invalid=client();for(let i=0;i<5;i++)assert.equal((await invalid('/login',{email:'locked@example.invalid',password:'1111'})).status,401);
+ assert.equal((await invalid('/login',{email:'locked@example.invalid',password:'1111'})).status,429);
  const page=await fetch(url+'/register');assert.equal(page.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
  for(const [origin,site] of [['https://evil.example','cross-site'],['null','same-origin']]){
  const bad=await fetch(url+'/register',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',origin,'sec-fetch-site':site},body:'role=parent'});

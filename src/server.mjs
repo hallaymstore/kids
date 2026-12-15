@@ -12,12 +12,20 @@ import {school,schoolStaff,schoolStudents} from './views/school.mjs';
 import {admin,adminSchools,adminAccounts} from './views/admin.mjs';
 import {layout,notice} from './views/layout.mjs';
 const db=await openDb(), {q,one}=db;
+const demoMode=!db.persistent;
+const loginAttempts=new Map();
+const attemptWindow=15*60*1000;
+function attemptKey(email){return hashToken(email.toLowerCase());}
+function locked(email){const x=loginAttempts.get(attemptKey(email));return !!x&&x.until>Date.now()&&x.n>=5;}
+function failedAttempt(email){const now=Date.now(),key=attemptKey(email);for(const [k,v] of loginAttempts)if(v.until<=now)loginAttempts.delete(k);if(loginAttempts.size>=10000&&!loginAttempts.has(key))return;const old=loginAttempts.get(key);loginAttempts.set(key,{n:(old?.n||0)+1,until:old?.until||now+attemptWindow});}
+function clearAttempts(email){loginAttempts.delete(attemptKey(email));}
+const validPassword=p=>typeof p==='string'&&p.length<=128&&(p.length>=12||(demoMode&&/^\d{4}$/.test(p)));
 const app=express();app.disable('x-powered-by');if(process.env.RENDER)app.set('trust proxy',1);
 const envAdmin=clean(process.env.ADMIN_EMAIL,200).toLowerCase(),envPass=process.env.ADMIN_PASSWORD;
 if(envAdmin&&envPass&&envPass.length>=14&&!(await one('SELECT id FROM accounts WHERE email=?',[envAdmin])))await q('INSERT INTO accounts(id,name,email,password,role,status,created) VALUES(?,?,?,?,?,?,?)',[id(),'Platforma administratori',envAdmin,passwordHash(envPass),'admin','active',date()]);
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"});next()});
 app.use('/assets',express.static(new URL('../public/',import.meta.url).pathname,{maxAge:'1h'}));
-app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.4.0',persistent:db.persistent})});
+app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.4.1',persistent:db.persistent})});
 app.use(express.urlencoded({extended:false,limit:'32kb'}));
 app.use(async(req,res,next)=>{
  res.set('Cache-Control','no-store');
@@ -26,6 +34,7 @@ app.use(async(req,res,next)=>{
  const s=await one('SELECT s.*,a.name,a.email,a.role,a.school_id,a.status FROM sessions s JOIN accounts a ON a.id=s.user_id WHERE s.token=? AND s.expires>?',[hashToken(raw),date()]);
  if(s&&s.status==='active'){req.user={id:s.user_id,name:s.name,email:s.email,role:s.role,school_id:s.school_id,child_id:s.child_id,csrf:s.csrf,token:s.token};if(s.child_id){req.child=await one('SELECT * FROM children WHERE id=? AND parent_id=?',[s.child_id,s.user_id]);if(!req.child)req.user=null;}}
  }
+ if(raw&&!req.user){req.expiredSession=true;res.clearCookie('kids_session',{path:'/'});}
  if(req.method==='POST'){
   const origin=req.get('origin'),site=req.get('sec-fetch-site');
   const configured=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL;
@@ -39,8 +48,8 @@ const authRate=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,lega
 const page=(req,res,title,body)=>res.send(layout(title,body,req.user,db.persistent));
 const fail=(req,res,message,status=400)=>res.status(status).send(layout('Xabar',notice(message),req.user,db.persistent));
 const home=u=>u.child_id?'/kids':({parent:'/parent',teacher:'/teacher',school:'/school',admin:'/admin'}[u.role]||'/');
-const role=(...roles)=>(req,res,next)=>{if(!req.user)return res.redirect('/login');if(req.user.child_id||!roles.includes(req.user.role))return fail(req,res,'Bu bo‘limga ruxsatingiz yo‘q.',403);next()};
-const childOnly=(req,res,next)=>{if(!req.user||!req.child)return res.redirect(req.user?home(req.user):'/login');next()};
+const role=(...roles)=>(req,res,next)=>{if(!req.user)return res.redirect(req.expiredSession?'/login?expired=1':'/login');if(req.user.child_id||!roles.includes(req.user.role))return fail(req,res,'Bu bo‘limga ruxsatingiz yo‘q.',403);next()};
+const childOnly=(req,res,next)=>{if(!req.user||!req.child)return res.redirect(req.user?home(req.user):req.expiredSession?'/login?expired=1':'/login');next()};
 const required=(req,fields)=>fields.every(f=>clean(req.body[f],500));
 const redirect=(res,path)=>res.redirect(303,path);
 async function session(req,res,user,child=null){
@@ -50,26 +59,29 @@ async function session(req,res,user,child=null){
 }
 app.get('/',(req,res)=>page(req,res,'Bilim — katta sarguzasht',landing(req.user)));
 app.get('/privacy',(req,res)=>page(req,res,'Maxfiylik',privacy()));
-app.get('/register',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Ro‘yxatdan o‘tish',register()));
-app.get('/login',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Kirish',login()));
+app.get('/register',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Ro‘yxatdan o‘tish',register(demoMode)));
+app.get('/login',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Kirish',login(demoMode,req.query.expired==='1'||req.expiredSession)));
 app.post('/register',authRate,async(req,res)=>{
  if(req.user)return redirect(res,home(req.user));
  const r=clean(req.body.role),name=clean(req.body.name,120),email=clean(req.body.email,200).toLowerCase(),pass=req.body.password;
- if(!['parent','teacher','school'].includes(r)||name.length<2||!/^\S+@\S+\.\S+$/.test(email)||typeof pass!=='string'||pass.length<12||pass.length>128||req.body.agree!=='yes')return fail(req,res,'Ma’lumotlarni tekshiring. Parol kamida 12 belgidan iborat bo‘lsin.');
+ if(!['parent','teacher','school'].includes(r)||name.length<2||!/^\S+@\S+\.\S+$/.test(email)||!validPassword(pass)||req.body.agree!=='yes')return fail(req,res,demoMode?'Ma’lumotlarni tekshiring. Demo uchun 4 xonali PIN yoki kamida 12 belgili parol kiriting.':'Ma’lumotlarni tekshiring. Parol kamida 12 belgidan iborat bo‘lsin.');
  if(await one('SELECT id FROM accounts WHERE email=?',[email]))return fail(req,res,'Bu email bilan hisob mavjud.',409);
  let schoolId=null,subject=null,status=r==='parent'?'active':'pending';
  if(r==='teacher'){const s=await one("SELECT id FROM schools WHERE code=? AND status='active'",[clean(req.body.schoolCode).toUpperCase()]);if(!s)return fail(req,res,'Maktab kodi topilmadi.');schoolId=s.id;subject=clean(req.body.subject);if(!subject)return fail(req,res,'Fanni kiriting.')}
  if(r==='school'){if(!required(req,['schoolName','region']))return fail(req,res,'Maktab nomi va hududini kiriting.');schoolId=id();await q('INSERT INTO schools VALUES(?,?,?,?,?)',[schoolId,clean(req.body.schoolName,160),clean(req.body.region,120),code(),'pending']);}
  const user={id:id(),role:r};await q('INSERT INTO accounts(id,name,email,password,role,school_id,subject,status,created) VALUES(?,?,?,?,?,?,?,?,?)',[user.id,name,email,passwordHash(pass),r,schoolId,subject,status,date()]);
- if(status==='pending')return page(req,res,'Ariza yuborildi',notice('Arizangiz tekshiruvda. Maktab ma’muriyati yoki superadmin tasdiqlagandan keyin tizimga kiring.'));
+ if(status==='pending')return page(req,res,'Ariza yuborildi',notice('Arizangiz tekshiruvda. Maktab ma’muriyati yoki superadmin tasdiqlagandan keyin tizimga kiring.','/login','Kirish sahifasi'));
  await session(req,res,user);redirect(res,'/parent/children');
 });
 app.post('/login',authRate,async(req,res)=>{
  if(req.user)return redirect(res,home(req.user));const email=clean(req.body.email,200).toLowerCase(),pass=clean(req.body.password,128);
  // Passwords may include spaces; use original bounded input.
  const raw=typeof req.body.password==='string'&&req.body.password.length<=128?req.body.password:'';
+ if(locked(email))return fail(req,res,'Ko‘p noto‘g‘ri urinish. 15 daqiqadan keyin qayta urinib ko‘ring.',429);
  const u=await one('SELECT * FROM accounts WHERE email=?',[email]);
- if(!u||!verifyPassword(raw,u.password)||u.status!=='active')return fail(req,res,'Email, parol yoki hisob holatini tekshiring.',401);
+ if(!u||!verifyPassword(raw,u.password)){failedAttempt(email);return fail(req,res,demoMode?'Email yoki PIN noto‘g‘ri. Server qayta ishga tushgan bo‘lsa, demo hisobingiz o‘chgan bo‘lishi mumkin. Qayta ro‘yxatdan o‘ting.':'Email yoki parol noto‘g‘ri.',401);}
+ clearAttempts(email);
+ if(u.status!=='active')return fail(req,res,'Hisob hali tasdiqlanmagan yoki bloklangan.',403);
  await session(req,res,u);redirect(res,home(u));
 });
 app.post('/logout',async(req,res)=>{if(req.user?.child_id)return fail(req,res,'Bola rejimidan chiqish uchun ota-ona paroli kerak.',403);if(req.user)await q('DELETE FROM sessions WHERE token=?',[req.user.token]);res.clearCookie('kids_session',{path:'/'});redirect(res,'/')});
@@ -94,7 +106,7 @@ app.post('/parent/join',role('parent'),async(req,res)=>{
 });
 app.post('/parent/leave',role('parent'),async(req,res)=>{await q('DELETE FROM enrollments WHERE child_id IN (SELECT id FROM children WHERE parent_id=?) AND child_id=? AND class_id=?',[req.user.id,clean(req.body.child),clean(req.body.class)]);redirect(res,'/parent/children')});
 app.post('/parent/play/:id',role('parent'),async(req,res)=>{const c=await one('SELECT id FROM children WHERE id=? AND parent_id=?',[req.params.id,req.user.id]);if(!c)return fail(req,res,'Profil topilmadi.',404);await session(req,res,req.user,c.id);redirect(res,'/kids')});
-app.post('/kids/exit',childOnly,authRate,async(req,res)=>{const u=await one('SELECT * FROM accounts WHERE id=?',[req.user.id]);if(!verifyPassword(typeof req.body.password==='string'?req.body.password.slice(0,128):'',u.password))return fail(req,res,'Ota-ona paroli noto‘g‘ri.',401);await session(req,res,u);redirect(res,'/parent')});
+app.post('/kids/exit',childOnly,authRate,async(req,res)=>{const u=await one('SELECT * FROM accounts WHERE id=?',[req.user.id]);if(locked(u.email))return fail(req,res,'Ko‘p noto‘g‘ri urinish. 15 daqiqadan keyin urinib ko‘ring.',429);if(!verifyPassword(typeof req.body.password==='string'?req.body.password.slice(0,128):'',u.password)){failedAttempt(u.email);return fail(req,res,'Ota-ona PIN yoki paroli noto‘g‘ri.',401);}clearAttempts(u.email);await session(req,res,u);redirect(res,'/parent')});
 const available=cid=>q("SELECT a.id,a.title,a.subject,cl.name AS class_name,s.score FROM assignments a JOIN classes cl ON cl.id=a.class_id JOIN schools sc ON sc.id=cl.school_id JOIN accounts t ON t.id=cl.teacher_id JOIN enrollments e ON e.class_id=cl.id LEFT JOIN submissions s ON s.assignment_id=a.id AND s.child_id=e.child_id WHERE e.child_id=? AND e.status='active' AND sc.status='active' AND t.status='active' ORDER BY a.created DESC",[cid]);
 app.get('/kids',childOnly,async(req,res)=>page(req,res,'Mening olamim',kids(req.user,req.child,await q('SELECT * FROM progress WHERE child_id=?',[req.child.id]),await available(req.child.id))));
 app.get('/games',childOnly,async(req,res)=>page(req,res,'O‘yinlar',gamesPage(req.user,req.child,games,await q('SELECT * FROM progress WHERE child_id=?',[req.child.id]))));

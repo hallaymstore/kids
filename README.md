@@ -29,3 +29,6 @@ Working core is formative learning, not an official electronic school journal. F
 
 ## 0.4 learning expansion
 16 original short lessons, six original stories with comprehension checks, 20 English flashcards, multiplication table, browser drawing board with PNG export, achievement medals, private family progress report, teacher worksheet generator with print/PDF, saved lesson plans, daily class attendance and school-scoped attendance summary. Uzbek read-aloud only works if the device provides an Uzbek speech synthesis voice. Content is introductory, not yet a certified curriculum. Attendance is an internal pilot record, not an official journal. The new modules use the same scoped authentication and storage as the core app. Nine quiz games remain available.
+
+## 0.4.1
+Temporary demo storage allows four-digit PINs for non-admin registrations. Persistent deployments require a minimum 12-character password. Five incorrect attempts per account are locked for 15 minutes, in addition to IP rate limiting. Demo data is lost on service restart; it must not contain real child or school data.

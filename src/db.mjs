@@ -24,5 +24,5 @@ export async function openDb(){
   local.prepare(sql).run(...args);return [];
  };
  for(const s of schema)await q(s);
- return {q,one:async(s,a=[])=>(await q(s,a))[0],persistent:!!pool||!process.env.RENDER,close:async()=>pool?pool.end():local.close()};
+ return {q,one:async(s,a=[])=>(await q(s,a))[0],persistent:!!pool||(!process.env.RENDER&&process.env.DATA_PATH!==':memory:'),close:async()=>pool?pool.end():local.close()};
 }
