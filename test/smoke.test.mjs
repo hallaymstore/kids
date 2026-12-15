@@ -9,7 +9,7 @@ const server=spawn(process.execPath,['src/server.mjs'],{env,stdio:['ignore','pip
 const url='http://127.0.0.1:'+port;
 function client(){let cookie='',csrf='';return async(path,body)=>{
  const r=await fetch(url+path,{redirect:'manual',headers:{...(cookie?{cookie}:{}),...(body?{'content-type':'application/x-www-form-urlencoded','origin':url,'sec-fetch-site':'same-origin'}:{})},...(body?{method:'POST',body:new URLSearchParams({...body,csrf})}:{})});
- if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];
+ for(const c of r.headers.getSetCookie()){const pair=c.split(';')[0],key=pair.split('=')[0];cookie=[...cookie.split('; ').filter(x=>x&&x.split('=')[0]!==key),pair].join('; ');}
  const text=await r.text();const match=text.match(/name="csrf" value="([a-f0-9]+)"/);if(match)csrf=match[1];return {status:r.status,text,location:r.headers.get('location'),setCookie:r.headers.get('set-cookie')};
  }}
 const extract=(str,re)=>{const m=str.match(re);assert.ok(m,'Missing expected data: '+re);return m[1]};
@@ -25,6 +25,12 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  const invalid=client();for(let i=0;i<5;i++)assert.equal((await invalid('/login',{email:'locked@example.invalid',password:'1111'})).status,401);
  assert.equal((await invalid('/login',{email:'locked@example.invalid',password:'1111'})).status,429);
  const page=await fetch(url+'/register');assert.equal(page.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
+ const token=extract(await page.text(),/name="form_token" value="([a-f0-9]{64})"/);
+ const formCookie=page.headers.getSetCookie().find(x=>x.startsWith('kids_form=')).split(';')[0];
+ const resumed=await fetch(url+'/register',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded',origin:'null','sec-fetch-site':'same-origin',cookie:formCookie},body:new URLSearchParams({form_token:token,role:'parent',name:'WebView Demo',email:'webview@example.invalid',password:'5728',agree:'yes'})});
+ assert.equal(resumed.status,303);assert.equal(resumed.headers.get('location'),'/parent/children');
+ const stale=await fetch(url+'/register',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded',origin:'null','sec-fetch-mode':'navigate'},body:'role=parent'});
+ assert.equal(stale.status,303);assert.equal(stale.headers.get('location'),'/register?retry=1');assert.equal((await fetch(url+'/register?retry=1')).status,200);
  for(const [origin,site] of [['https://evil.example','cross-site'],['null','same-origin']]){
  const bad=await fetch(url+'/register',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',origin,'sec-fetch-site':site},body:'role=parent'});
  assert.equal(bad.status,403);

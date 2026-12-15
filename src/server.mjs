@@ -31,8 +31,12 @@ const envAdmin=clean(process.env.ADMIN_EMAIL,200).toLowerCase(),envPass=process.
 if(envAdmin&&envPass&&envPass.length>=14&&!(await one('SELECT id FROM accounts WHERE email=?',[envAdmin])))await q('INSERT INTO accounts(id,name,email,password,role,status,created) VALUES(?,?,?,?,?,?,?)',[id(),'Platforma administratori',envAdmin,passwordHash(envPass),'admin','active',date()]);
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"});next()});
 app.use('/assets',express.static(new URL('../public/',import.meta.url).pathname,{maxAge:'1h'}));
-app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.6.0',persistent:db.persistent})});
+app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.6.1',persistent:db.persistent})});
 app.use(express.urlencoded({extended:false,limit:'128kb'}));
+const authPath=req=>['/login','/register'].includes(req.path);
+const browserNavigation=req=>req.get('sec-fetch-mode')==='navigate'||req.get('sec-fetch-dest')==='document';
+const formCookie=req=>(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('kids_form='))?.slice(10)||'';
+const authFormToken=(req,res)=>{const token=id()+id();res.cookie('kids_form',token,{...cookieOptions(req),maxAge:1800000});return token;};
 app.use(async(req,res,next)=>{
  res.set('Cache-Control','no-store');
  const raw=cookieValue(req);
@@ -49,8 +53,11 @@ app.use(async(req,res,next)=>{
   const origin=req.get('origin'),site=req.get('sec-fetch-site');
   const configured=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL;
   const trusted=new Set(configured?[new URL(configured).origin]:[req.protocol+'://'+req.get('host')]);
-  if(site==='cross-site'||(origin&&!trusted.has(origin)))return res.status(403).send(layout('So‘rov rad etildi',notice('Xavfsizlik tekshiruvidan o‘tmadi. Sahifani qayta ochib urinib ko‘ring.','/login','Qayta kirish'),req.user,db.persistent));
-  if(req.user&&req.body?.csrf!==req.user.csrf)return res.status(403).send(layout('Sessiya eskirgan',notice('Sessiya eskirgan. Sahifani qayta oching.'),req.user,db.persistent));
+  const token=formCookie(req),validForm=authPath(req)&&/^[a-f0-9]{64}$/.test(token)&&req.body?.form_token===token;
+  const goodOrigin=origin&&trusted.has(origin);
+  const badOrigin=site==='cross-site'||(!goodOrigin&&!(validForm&&(!origin||origin==='null')));
+  if(badOrigin){if(authPath(req)&&browserNavigation(req))return res.redirect(303,req.path+'?retry=1');return res.status(403).send(layout('So‘rov rad etildi',notice('Xavfsizlik tekshiruvidan o‘tmadi. Sahifani qayta ochib urinib ko‘ring.',authPath(req)?req.path:'/dashboard','Sahifani qayta ochish'),req.user,db.persistent));}
+  if(req.user&&req.body?.csrf!==req.user.csrf){if(authPath(req))return res.redirect(303,'/dashboard');return res.status(403).send(layout('Sessiya eskirgan',notice('Sessiya eskirgan. Sahifani qayta oching.'),req.user,db.persistent));}
  }
  next();
 });
@@ -69,8 +76,8 @@ async function session(req,res,user,child=null){
 }
 app.get('/',(req,res)=>page(req,res,'Bilim — katta sarguzasht',landing(req.user)));
 app.get('/privacy',(req,res)=>page(req,res,'Maxfiylik',privacy()));
-app.get('/register',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Ro‘yxatdan o‘tish',register(demoMode)));
-app.get('/login',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Kirish',login(demoMode,req.query.expired==='1'||req.expiredSession)));
+app.get('/register',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Ro‘yxatdan o‘tish',register(demoMode,authFormToken(req,res),req.query.retry==='1')));
+app.get('/login',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Kirish',login(demoMode,req.query.expired==='1'||req.expiredSession,authFormToken(req,res),req.query.retry==='1')));
 app.post('/register',authRate,async(req,res)=>{
  if(req.user)return redirect(res,home(req.user));
  const r=clean(req.body.role),name=clean(req.body.name,120),email=clean(req.body.email,200).toLowerCase(),pass=req.body.password;
