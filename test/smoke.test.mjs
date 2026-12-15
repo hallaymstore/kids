@@ -54,6 +54,11 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  const cid=extract((await parent('/parent/children')).text,/action="\/parent\/play\/([a-f0-9]+)"/);
  assert.equal((await parent('/parent/join',{child:cid,code:classCode,consent:'yes'})).status,303);
  assert.equal((await teacher(cls+'/enroll',{child:cid,action:'approve'})).status,303);
+ assert.equal((await teacher(cls+'/schedule',{weekday:'1',start:'09:00',end:'09:45',subject:'Demo Math',room:'12'})).status,303);
+ assert.equal((await teacher(cls+'/schedule',{weekday:'1',start:'09:15',end:'10:00',subject:'Overlap'})).status,409);
+ assert.match((await school('/school/schedule')).text,/Demo Math/);
+ assert.equal((await teacher(cls+'/notices',{title:'Demo Notice',body:'Bring a notebook'})).status,303);
+ assert.match((await parent('/parent/notices')).text,/Demo Notice/);
  assert.equal((await parent('/parent/play/'+cid,{})).location,'/kids');
  assert.equal((await parent('/parent')).status,403);
  const aid=extract((await parent('/kids')).text,/href="\/kids\/assignment\/([a-f0-9]+)"/);
@@ -70,6 +75,17 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  assert.match((await parent('/kids/lab')).text,/pend-line/);
  assert.match((await parent('/kids/coding')).text,/robot-grid/);
  assert.match((await parent('/kids/music')).text,/data-note/);
+ assert.equal((await parent('/kids/projects',{title:'Demo Project',category:'science',body:'Observe a plant'})).status,303);
+ const pid=extract((await parent('/kids/projects')).text,/action="\/kids\/projects\/([a-f0-9]+)"/);
+ assert.equal((await parent('/kids/projects/'+pid,{body:'Observation done',status:'done'})).status,303);
+ assert.match((await parent('/kids/projects')).text,/Yakunlandi/);
+ assert.equal((await parent('/kids/habits/read',{checked:'1'})).status,303);
+ assert.match((await parent('/kids/habits')).text,/1\/5/);
+ assert.match((await parent('/kids/finance')).text,/fin-balance/);
+ assert.match((await parent('/kids/preschool')).text,/pre-options/);
+ assert.match((await parent('/kids/encyclopedia')).text,/Quyosh tizimi/);
+ assert.match((await parent('/kids/schedule')).text,/Demo Math/);
+ assert.match((await parent('/kids/notices')).text,/Demo Notice/);
  assert.match((await parent('/kids/quizzes')).text,/Multi Test/);
  assert.equal((await parent('/kids/quizzes/'+zid,{q0:'2',q1:'1',score:'100'})).status,303);
  assert.match((await parent('/kids/quizzes/'+zid)).text,/50%/);
@@ -86,6 +102,8 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  assert.equal((await parent('/kids/exit',{password:'wrong'})).status,401);
  assert.equal((await parent('/kids/exit',{password})).location,'/parent');
  assert.equal((await parent('/admin')).status,403);
+ assert.match((await parent('/parent/activity')).text,/Demo Child<\/td><td>1 \/ 5<\/td><td>1<\/td><td>1<\/td>/);
+ assert.equal((await parent('/school/schedule')).status,403);
  assert.match((await parent('/parent/report')).text,/Demo Child<\/td><td>1<\/td><td>1<\/td>/);
  assert.match((await teacher('/teacher/tools/worksheet?op=mul&level=medium&count=20')).text,/20\. /);
  assert.equal((await teacher('/teacher/tools/plans',{title:'Demo plan',subject:'Math',grade:'4',body:'Learning objectives and practice'})).status,303);

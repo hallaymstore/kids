@@ -14,7 +14,11 @@ const schema=[
 'CREATE TABLE IF NOT EXISTS lesson_plans (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, title TEXT NOT NULL, subject TEXT NOT NULL, grade TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL)',
 'CREATE TABLE IF NOT EXISTS attendance (class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, day TEXT NOT NULL, status TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(class_id,child_id,day))',
 'CREATE TABLE IF NOT EXISTS quizzes (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, title TEXT NOT NULL, subject TEXT NOT NULL, questions TEXT NOT NULL, created TEXT NOT NULL)',
-'CREATE TABLE IF NOT EXISTS quiz_results (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE, score INTEGER NOT NULL, submitted TEXT NOT NULL, PRIMARY KEY(child_id,quiz_id))'
+'CREATE TABLE IF NOT EXISTS quiz_results (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE, score INTEGER NOT NULL, submitted TEXT NOT NULL, PRIMARY KEY(child_id,quiz_id))',
+'CREATE TABLE IF NOT EXISTS child_projects (id TEXT PRIMARY KEY, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, title TEXT NOT NULL, category TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, created TEXT NOT NULL)',
+'CREATE TABLE IF NOT EXISTS daily_habits (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, day TEXT NOT NULL, habit TEXT NOT NULL, PRIMARY KEY(child_id,day,habit))',
+'CREATE TABLE IF NOT EXISTS class_schedule (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, weekday INTEGER NOT NULL, start_time TEXT NOT NULL, end_time TEXT NOT NULL, subject TEXT NOT NULL, room TEXT NOT NULL)',
+'CREATE TABLE IF NOT EXISTS class_notices (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, title TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL)'
 ];
 export async function openDb(){
  const d1=process.env.D1_ACCOUNT_ID&&process.env.D1_DATABASE_ID&&process.env.D1_API_TOKEN;
