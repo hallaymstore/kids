@@ -14,7 +14,7 @@ const db=await openDb(), {q,one}=db;
 const app=express();app.disable('x-powered-by');if(process.env.RENDER)app.set('trust proxy',1);
 const envAdmin=clean(process.env.ADMIN_EMAIL,200).toLowerCase(),envPass=process.env.ADMIN_PASSWORD;
 if(envAdmin&&envPass&&envPass.length>=14&&!(await one('SELECT id FROM accounts WHERE email=?',[envAdmin])))await q('INSERT INTO accounts(id,name,email,password,role,status,created) VALUES(?,?,?,?,?,?,?)',[id(),'Platforma administratori',envAdmin,passwordHash(envPass),'admin','active',date()]);
-app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"});next()});
+app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"});next()});
 app.use('/assets',express.static(new URL('../public/',import.meta.url).pathname,{maxAge:'1h'}));
 app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.3.0',persistent:db.persistent})});
 app.use(express.urlencoded({extended:false,limit:'32kb'}));
@@ -27,8 +27,10 @@ app.use(async(req,res,next)=>{
  }
  if(req.method==='POST'){
   const origin=req.get('origin'),site=req.get('sec-fetch-site');
-  if(site==='cross-site'||(origin&&origin!==req.protocol+'://'+req.get('host')&&origin!==process.env.PUBLIC_URL))return res.status(403).send('So‘rov rad etildi.');
-  if(req.user&&req.body?.csrf!==req.user.csrf)return res.status(403).send('Sessiya eskirgan. Sahifani yangilang.');
+  const configured=process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL;
+  const trusted=new Set(configured?[new URL(configured).origin]:[req.protocol+'://'+req.get('host')]);
+  if(site==='cross-site'||(origin&&!trusted.has(origin)))return res.status(403).send(layout('So‘rov rad etildi',notice('Xavfsizlik tekshiruvidan o‘tmadi. Sahifani qayta ochib urinib ko‘ring.','/login','Qayta kirish'),req.user,db.persistent));
+  if(req.user&&req.body?.csrf!==req.user.csrf)return res.status(403).send(layout('Sessiya eskirgan',notice('Sessiya eskirgan. Sahifani qayta oching.'),req.user,db.persistent));
  }
  next();
 });
