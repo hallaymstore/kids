@@ -44,6 +44,10 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  const cl=await teacher('/teacher/classes',{name:'Demo 4-V',grade:'4'});assert.equal(cl.status,303);
  const cls=cl.location, classCode=extract((await teacher(cls)).text,/Taklif kodi: ([A-F0-9]+)/);
  assert.equal((await teacher(cls+'/new',{title:'Demo Quiz',subject:'Math',question:'2+2?',a:'3',b:'4',c:'5',answer:'1'})).status,303);
+ const questions=JSON.stringify([{question:'3+3?',choices:['4','5','6','7'],answer:2},{question:'2+1?',choices:['3','4','5','6'],answer:0}]);
+ assert.equal((await teacher(cls+'/quizzes/new',{title:'Multi Test',subject:'Math',questions})).status,303);
+ const zid=extract((await teacher(cls+'/quizzes')).text,/href="\/teacher\/classes\/[a-f0-9]+\/quizzes\/([a-f0-9]+)"/);
+ assert.equal((await teacher(cls+'/quizzes/'+zid)).status,200);
  assert.equal((await parent('/register',{role:'parent',name:'Demo Parent',email:'parent@example.invalid',password,agree:'yes'})).location,'/parent/children');
  await parent('/parent/children');
  assert.equal((await parent('/parent/children',{first_name:'Demo',last_name:'Child',age:'9',grade:'4',lang:'uz',consent:'yes'})).status,303);
@@ -63,6 +67,13 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  assert.equal((await parent('/kids/library/seed',{answer:'0'})).status,303);
  assert.match((await parent('/kids/library/seed')).text,/100%/);
  assert.match((await parent('/kids/studio')).text,/drawing-board/);
+ assert.match((await parent('/kids/lab')).text,/pend-line/);
+ assert.match((await parent('/kids/coding')).text,/robot-grid/);
+ assert.match((await parent('/kids/music')).text,/data-note/);
+ assert.match((await parent('/kids/quizzes')).text,/Multi Test/);
+ assert.equal((await parent('/kids/quizzes/'+zid,{q0:'2',q1:'1',score:'100'})).status,303);
+ assert.match((await parent('/kids/quizzes/'+zid)).text,/50%/);
+ assert.match((await teacher(cls+'/quizzes/'+zid)).text,/50%/);
  assert.match((await parent('/kids/tools/flashcards')).text,/data-flashcards/);
  assert.equal((await parent('/kids/tools/table')).status,200);
  assert.match((await parent('/kids/achievements')).text,/Birinchi dars/);

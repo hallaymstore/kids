@@ -12,7 +12,9 @@ const schema=[
 'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, child_id TEXT REFERENCES children(id) ON DELETE CASCADE, csrf TEXT NOT NULL, expires TEXT NOT NULL)',
 'CREATE TABLE IF NOT EXISTS learning_progress (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, kind TEXT NOT NULL, content_id TEXT NOT NULL, score INTEGER NOT NULL, completed TEXT NOT NULL, PRIMARY KEY(child_id,kind,content_id))',
 'CREATE TABLE IF NOT EXISTS lesson_plans (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, title TEXT NOT NULL, subject TEXT NOT NULL, grade TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL)',
-'CREATE TABLE IF NOT EXISTS attendance (class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, day TEXT NOT NULL, status TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(class_id,child_id,day))'
+'CREATE TABLE IF NOT EXISTS attendance (class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, day TEXT NOT NULL, status TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(class_id,child_id,day))',
+'CREATE TABLE IF NOT EXISTS quizzes (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, title TEXT NOT NULL, subject TEXT NOT NULL, questions TEXT NOT NULL, created TEXT NOT NULL)',
+'CREATE TABLE IF NOT EXISTS quiz_results (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE, score INTEGER NOT NULL, submitted TEXT NOT NULL, PRIMARY KEY(child_id,quiz_id))'
 ];
 export async function openDb(){
  const pool=process.env.DATABASE_URL?new pg.Pool({connectionString:process.env.DATABASE_URL,max:8}):null;

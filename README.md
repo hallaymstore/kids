@@ -32,3 +32,6 @@ Working core is formative learning, not an official electronic school journal. F
 
 ## 0.4.1
 Temporary demo storage allows four-digit PINs for non-admin registrations. Persistent deployments require a minimum 12-character password. Five incorrect attempts per account are locked for 15 minutes, in addition to IP rate limiting. Demo data is lost on service restart; it must not contain real child or school data.
+
+## 0.5
+Three educational simulations (small-angle pendulum, fractions and ideal resistor circuit), command-sequence robot puzzle, original synthesized piano notes, 2–20 question tests with four options, server-side scoring and class-scoped results. The lab is a simplified educational model; no physical experiments are required.
