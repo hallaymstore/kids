@@ -9,7 +9,10 @@ const schema=[
 'CREATE TABLE IF NOT EXISTS assignments (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, title TEXT NOT NULL, subject TEXT NOT NULL, question TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, c TEXT NOT NULL, answer INTEGER NOT NULL, created TEXT NOT NULL)',
 'CREATE TABLE IF NOT EXISTS submissions (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE, score INTEGER NOT NULL, submitted TEXT NOT NULL, PRIMARY KEY(child_id,assignment_id))',
 'CREATE TABLE IF NOT EXISTS progress (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, game TEXT NOT NULL, score INTEGER NOT NULL, played TEXT NOT NULL, PRIMARY KEY(child_id,game))',
-'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, child_id TEXT REFERENCES children(id) ON DELETE CASCADE, csrf TEXT NOT NULL, expires TEXT NOT NULL)'
+'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, child_id TEXT REFERENCES children(id) ON DELETE CASCADE, csrf TEXT NOT NULL, expires TEXT NOT NULL)',
+'CREATE TABLE IF NOT EXISTS learning_progress (child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, kind TEXT NOT NULL, content_id TEXT NOT NULL, score INTEGER NOT NULL, completed TEXT NOT NULL, PRIMARY KEY(child_id,kind,content_id))',
+'CREATE TABLE IF NOT EXISTS lesson_plans (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, title TEXT NOT NULL, subject TEXT NOT NULL, grade TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL)',
+'CREATE TABLE IF NOT EXISTS attendance (class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE, day TEXT NOT NULL, status TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(class_id,child_id,day))'
 ];
 export async function openDb(){
  const pool=process.env.DATABASE_URL?new pg.Pool({connectionString:process.env.DATABASE_URL,max:8}):null;

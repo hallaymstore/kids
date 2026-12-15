@@ -1,4 +1,5 @@
 import express from 'express';
+import {installLearning} from './learning-routes.mjs';
 import {rateLimit} from 'express-rate-limit';
 import {openDb} from './db.mjs';
 import {id,code,hashToken,passwordHash,verifyPassword,clean,date,cookieValue,esc} from './security.mjs';
@@ -16,7 +17,7 @@ const envAdmin=clean(process.env.ADMIN_EMAIL,200).toLowerCase(),envPass=process.
 if(envAdmin&&envPass&&envPass.length>=14&&!(await one('SELECT id FROM accounts WHERE email=?',[envAdmin])))await q('INSERT INTO accounts(id,name,email,password,role,status,created) VALUES(?,?,?,?,?,?,?)',[id(),'Platforma administratori',envAdmin,passwordHash(envPass),'admin','active',date()]);
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"});next()});
 app.use('/assets',express.static(new URL('../public/',import.meta.url).pathname,{maxAge:'1h'}));
-app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.3.0',persistent:db.persistent})});
+app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.4.0',persistent:db.persistent})});
 app.use(express.urlencoded({extended:false,limit:'32kb'}));
 app.use(async(req,res,next)=>{
  res.set('Cache-Control','no-store');
@@ -130,6 +131,7 @@ app.get('/admin',role('admin'),async(req,res)=>{const counts={};for(const [k,sql
 app.get('/admin/schools',role('admin'),async(req,res)=>page(req,res,'Maktablar',adminSchools(req.user,await q('SELECT s.*,a.name AS contact,a.email FROM schools s LEFT JOIN accounts a ON a.school_id=s.id AND a.role=\'school\' ORDER BY s.name'))));
 app.post('/admin/schools/:id',role('admin'),async(req,res)=>{if(!['active','blocked'].includes(req.body.status))return fail(req,res,'Holat noto‘g‘ri.');await q('UPDATE schools SET status=? WHERE id=?',[req.body.status,req.params.id]);await q("UPDATE accounts SET status=? WHERE school_id=? AND role='school'",[req.body.status,req.params.id]);if(req.body.status==='blocked')await q("UPDATE accounts SET status='blocked' WHERE school_id=? AND role='teacher'",[req.params.id]);redirect(res,'/admin/schools')});
 app.get('/admin/accounts',role('admin'),async(req,res)=>page(req,res,'Hisoblar',adminAccounts(req.user,await q("SELECT a.id,a.name,a.email,a.role,a.status,s.name AS school FROM accounts a LEFT JOIN schools s ON s.id=a.school_id WHERE a.role<>'admin' ORDER BY a.created DESC LIMIT 500"))));
+installLearning(app,{q,one,page,fail,role,childOnly,redirect,ownClass});
 app.use((req,res)=>fail(req,res,'Sahifa topilmadi.',404));
 app.use((err,req,res,next)=>{console.error('Request failed:',err.code||err.name);if(!res.headersSent)fail(req,res,'Tizimda xatolik yuz berdi. Qayta urinib ko‘ring.',500)});
 const port=Number(process.env.PORT||3000);app.listen(port,'0.0.0.0',()=>console.log('HALLAYM Kids listening on '+port));
