@@ -17,7 +17,8 @@ export const notice=(message,url='/dashboard',label='Kabinetga qaytish')=>'<sect
 const navs={parent:[['/parent','Bosh sahifa','home'],['/parent/children','Farzandlarim','people']],teacher:[['/teacher','Sinflarim','school']],school:[['/school','Monitoring','chart'],['/school/staff','O‘qituvchilar','people'],['/school/students','O‘quvchilar','book']],admin:[['/admin','Dashboard','chart'],['/admin/schools','Maktablar','school'],['/admin/accounts','Hisoblar','people']],kid:[['/kids','Mening olamim','home'],['/games','O‘yinlar','game']]};
 const brand='<a class="brand" href="/"><span class="brandmark"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#d6ff8b" d="M20 3 34 10v15l-14 12L6 25V10z"/><path fill="#087f5b" d="M13 11h4v8l7-8h5l-8 10 9 9h-6l-7-7v7h-4z"/></svg></span><span>hallaym<span class="brand-kids">kids.</span><small>LEARN · PLAY · GROW</small></span></a>';
 export function layout(title,body,u,persistent=true){
- const child=!!u?.child_id, links=u?(navs[child?'kid':u.role]||[]):[];
+ const child=!!u?.child_id, links=u?[...(navs[child?'kid':u.role]||[])]:[];
+ if(u&&!child)links.push(['/account','Hisob','people']);
  const nav=links.map(([url,label,i])=>'<a href="'+url+'">'+icon(i)+esc(label)+'</a>').join('');
  const publicHead='<header class="public-header"><div class="container topbar">'+brand+'<nav><a href="/#features">Imkoniyatlar</a><a href="/#schools">Maktablar</a><a href="/privacy">Xavfsizlik</a></nav><div class="head-actions">'+(u?link('Kabinet','/dashboard'):link('Kirish','/login','button ghost')+link('Boshlash','/register'))+'</div></div></header>';
  const privateHead='<aside class="sidebar">'+brand+'<div class="side-label">'+(child?'SARGUZASHTLAR':'ISH MAYDONI')+'</div><nav>'+nav+'</nav><div class="side-bottom"><a href="/privacy">'+icon('shield')+'Maxfiylik</a>'+(child?'':form(u,'/logout',btn('Chiqish','button ghost')))+'</div></aside>';

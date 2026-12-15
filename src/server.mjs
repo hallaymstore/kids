@@ -28,7 +28,7 @@ app.use(async(req,res,next)=>{
  if(req.method==='POST'){
   const origin=req.get('origin'),site=req.get('sec-fetch-site');
   if(site==='cross-site'||(origin&&origin!==req.protocol+'://'+req.get('host')&&origin!==process.env.PUBLIC_URL))return res.status(403).send('So‘rov rad etildi.');
-  if(req.user&&req.body.csrf!==req.user.csrf)return res.status(403).send('Sessiya eskirgan. Sahifani yangilang.');
+  if(req.user&&req.body?.csrf!==req.user.csrf)return res.status(403).send('Sessiya eskirgan. Sahifani yangilang.');
  }
  next();
 });
@@ -69,8 +69,9 @@ app.post('/login',authRate,async(req,res)=>{
  if(!u||!verifyPassword(raw,u.password)||u.status!=='active')return fail(req,res,'Email, parol yoki hisob holatini tekshiring.',401);
  await session(req,res,u);redirect(res,home(u));
 });
-app.post('/logout',async(req,res)=>{if(req.user)await q('DELETE FROM sessions WHERE token=?',[req.user.token]);res.clearCookie('kids_session',{path:'/'});redirect(res,'/')});
+app.post('/logout',async(req,res)=>{if(req.user?.child_id)return fail(req,res,'Bola rejimidan chiqish uchun ota-ona paroli kerak.',403);if(req.user)await q('DELETE FROM sessions WHERE token=?',[req.user.token]);res.clearCookie('kids_session',{path:'/'});redirect(res,'/')});
 app.get('/dashboard',(req,res)=>res.redirect(req.user?home(req.user):'/login'));
+app.get('/account',role('parent','teacher','school','admin'),(req,res)=>page(req,res,'Hisob',notice('Hisob: '+req.user.name+' · '+req.user.email,'/dashboard','Kabinetga qaytish')+ '<div class="panel">'+ '<form method="post" action="/logout"><input type="hidden" name="csrf" value="'+esc(req.user.csrf)+'"><button class="button ghost">Hisobdan chiqish</button></form></div>'));
 const parentData=async u=>q('SELECT c.*, (SELECT COALESCE(SUM(p.score),0) FROM progress p WHERE p.child_id=c.id) AS xp,(SELECT COUNT(*) FROM submissions s WHERE s.child_id=c.id) AS done FROM children c WHERE parent_id=? ORDER BY first_name',[u.id]);
 app.get('/parent',role('parent'),async(req,res)=>page(req,res,'Ota-ona kabineti',parent(req.user,await parentData(req.user))));
 app.get('/parent/children',role('parent'),async(req,res)=>{
@@ -91,12 +92,12 @@ app.post('/parent/join',role('parent'),async(req,res)=>{
 app.post('/parent/leave',role('parent'),async(req,res)=>{await q('DELETE FROM enrollments WHERE child_id IN (SELECT id FROM children WHERE parent_id=?) AND child_id=? AND class_id=?',[req.user.id,clean(req.body.child),clean(req.body.class)]);redirect(res,'/parent/children')});
 app.post('/parent/play/:id',role('parent'),async(req,res)=>{const c=await one('SELECT id FROM children WHERE id=? AND parent_id=?',[req.params.id,req.user.id]);if(!c)return fail(req,res,'Profil topilmadi.',404);await session(req,res,req.user,c.id);redirect(res,'/kids')});
 app.post('/kids/exit',childOnly,authRate,async(req,res)=>{const u=await one('SELECT * FROM accounts WHERE id=?',[req.user.id]);if(!verifyPassword(typeof req.body.password==='string'?req.body.password.slice(0,128):'',u.password))return fail(req,res,'Ota-ona paroli noto‘g‘ri.',401);await session(req,res,u);redirect(res,'/parent')});
-const available=cid=>q("SELECT a.id,a.title,a.subject,cl.name AS class_name,s.score FROM assignments a JOIN classes cl ON cl.id=a.class_id JOIN enrollments e ON e.class_id=cl.id LEFT JOIN submissions s ON s.assignment_id=a.id AND s.child_id=e.child_id WHERE e.child_id=? AND e.status='active' ORDER BY a.created DESC",[cid]);
+const available=cid=>q("SELECT a.id,a.title,a.subject,cl.name AS class_name,s.score FROM assignments a JOIN classes cl ON cl.id=a.class_id JOIN schools sc ON sc.id=cl.school_id JOIN accounts t ON t.id=cl.teacher_id JOIN enrollments e ON e.class_id=cl.id LEFT JOIN submissions s ON s.assignment_id=a.id AND s.child_id=e.child_id WHERE e.child_id=? AND e.status='active' AND sc.status='active' AND t.status='active' ORDER BY a.created DESC",[cid]);
 app.get('/kids',childOnly,async(req,res)=>page(req,res,'Mening olamim',kids(req.user,req.child,await q('SELECT * FROM progress WHERE child_id=?',[req.child.id]),await available(req.child.id))));
 app.get('/games',childOnly,async(req,res)=>page(req,res,'O‘yinlar',gamesPage(req.user,req.child,games,await q('SELECT * FROM progress WHERE child_id=?',[req.child.id]))));
 app.get('/games/:id',childOnly,(req,res)=>{const g=games.find(x=>x.id===req.params.id);return g?page(req,res,g.name,gamePage(req.user,g)):fail(req,res,'O‘yin topilmadi.',404)});
 app.post('/games/:id',childOnly,async(req,res)=>{const g=games.find(x=>x.id===req.params.id);if(!g)return fail(req,res,'O‘yin topilmadi.',404);if(!g.questions.every((_,i)=>['0','1','2'].includes(req.body['q'+i])))return fail(req,res,'Barcha savollarga javob bering.');const score=g.questions.reduce((n,v,i)=>n+(Number(req.body['q'+i])===v[2]?20:0),0);await q('INSERT INTO progress VALUES(?,?,?,?) ON CONFLICT(child_id,game) DO UPDATE SET score=CASE WHEN excluded.score>progress.score THEN excluded.score ELSE progress.score END,played=excluded.played',[req.child.id,g.id,score,date()]);page(req,res,'Natija',notice('Natijangiz: '+score+' / 100 XP.','/games','O‘yinlar olamiga qaytish'))});
-async function childAssignment(req){return one("SELECT a.* FROM assignments a JOIN enrollments e ON e.class_id=a.class_id WHERE a.id=? AND e.child_id=? AND e.status='active'",[req.params.id,req.child.id])}
+async function childAssignment(req){return one("SELECT a.* FROM assignments a JOIN classes cl ON cl.id=a.class_id JOIN schools sc ON sc.id=cl.school_id JOIN accounts t ON t.id=cl.teacher_id JOIN enrollments e ON e.class_id=a.class_id WHERE a.id=? AND e.child_id=? AND e.status='active' AND sc.status='active' AND t.status='active'",[req.params.id,req.child.id])}
 app.get('/kids/assignment/:id',childOnly,async(req,res)=>{const a=await childAssignment(req);if(!a)return fail(req,res,'Topshiriq topilmadi.',404);const s=await one('SELECT score FROM submissions WHERE child_id=? AND assignment_id=?',[req.child.id,a.id]);page(req,res,a.title,assignmentPage(req.user,a,s))});
 app.post('/kids/assignment/:id',childOnly,async(req,res)=>{const a=await childAssignment(req);if(!a||!['0','1','2'].includes(req.body.answer))return fail(req,res,'Topshiriq yoki javob noto‘g‘ri.');await q('INSERT INTO submissions VALUES(?,?,?,?) ON CONFLICT(child_id,assignment_id) DO NOTHING',[req.child.id,a.id,Number(req.body.answer)===a.answer?100:0,date()]);redirect(res,'/kids/assignment/'+a.id)});
 const teacherClasses=u=>q('SELECT cl.*, (SELECT COUNT(*) FROM enrollments e WHERE e.class_id=cl.id AND e.status=\'active\') AS pupils,(SELECT COUNT(*) FROM assignments a WHERE a.class_id=cl.id) AS tasks FROM classes cl WHERE teacher_id=? AND school_id=? ORDER BY name',[u.id,u.school_id]);
