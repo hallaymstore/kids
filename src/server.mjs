@@ -1,4 +1,5 @@
 import express from 'express';
+import {localPractice} from './views/local-practice.mjs';
 import {installCoach} from './coach-routes.mjs';
 import {installLife} from './life-routes.mjs';
 import {installExplore} from './explore-routes.mjs';
@@ -32,7 +33,7 @@ const envAdmin=clean(process.env.ADMIN_EMAIL,200).toLowerCase(),envPass=process.
 if(envAdmin&&envPass&&envPass.length>=14&&!(await one('SELECT id FROM accounts WHERE email=?',[envAdmin])))await q('INSERT INTO accounts(id,name,email,password,role,status,created) VALUES(?,?,?,?,?,?,?)',[id(),'Platforma administratori',envAdmin,passwordHash(envPass),'admin','active',date()]);
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"});next()});
 app.use('/assets',express.static(new URL('../public/',import.meta.url).pathname,{maxAge:'1h'}));
-app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.7.0',persistent:db.persistent})});
+app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.7.1',persistent:db.persistent})});
 app.use(express.urlencoded({extended:false,limit:'128kb'}));
 const authPath=req=>['/login','/register'].includes(req.path);
 const browserNavigation=req=>req.get('sec-fetch-mode')==='navigate'||req.get('sec-fetch-dest')==='document';
@@ -76,6 +77,7 @@ async function session(req,res,user,child=null){
  rememberCookie(req,res,token,user.role);
 }
 app.get('/',(req,res)=>page(req,res,'Bilim — katta sarguzasht',landing(req.user)));
+app.get('/practice',(req,res)=>page(req,res,'Qurilma rejimi',localPractice()));
 app.get('/privacy',(req,res)=>page(req,res,'Maxfiylik',privacy()));
 app.get('/register',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Ro‘yxatdan o‘tish',register(demoMode,authFormToken(req,res),req.query.retry==='1')));
 app.get('/login',(req,res)=>req.user?res.redirect(home(req.user)):page(req,res,'Kirish',login(demoMode,req.query.expired==='1'||req.expiredSession,authFormToken(req,res),req.query.retry==='1')));
