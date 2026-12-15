@@ -29,7 +29,7 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  const formCookie=page.headers.getSetCookie().find(x=>x.startsWith('kids_form=')).split(';')[0];
  const resumed=await fetch(url+'/register',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded',origin:'null','sec-fetch-site':'same-origin',cookie:formCookie},body:new URLSearchParams({form_token:token,role:'parent',name:'WebView Demo',email:'webview@example.invalid',password:'5728',agree:'yes'})});
  assert.equal(resumed.status,303);assert.equal(resumed.headers.get('location'),'/parent/children');
- const stale=await fetch(url+'/register',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded',origin:'null','sec-fetch-mode':'navigate'},body:'role=parent'});
+ const stale=await fetch(url+'/register',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded',origin:'null','sec-fetch-dest':'document'},body:'role=parent'});
  assert.equal(stale.status,303);assert.equal(stale.headers.get('location'),'/register?retry=1');assert.equal((await fetch(url+'/register?retry=1')).status,200);
  for(const [origin,site] of [['https://evil.example','cross-site'],['null','same-origin']]){
  const bad=await fetch(url+'/register',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',origin,'sec-fetch-site':site},body:'role=parent'});
