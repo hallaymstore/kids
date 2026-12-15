@@ -1,0 +1,8 @@
+import {games} from './games.mjs';
+import {lessons,stories} from './learning-content.mjs';
+export const praise=['Barakalla!','Ajoyib! Juda yaxshi!','Zo‘r! To‘g‘ri topdingiz!','Ofarin! Davom etamiz!','Siz uddaladingiz!','Judayam yaxshi ishladingiz!','To‘g‘ri javob! Qoyil!','Yangi bilimni egalladingiz!'];
+export const retry=['Yana bir marta urinib ko‘ring.','Shoshilmang, yaxshilab o‘ylab ko‘ring.','Birgalikda yana urinib ko‘ramiz.','Mayli, keyingi urinishda uddalaysiz!'];
+export const guides=['Ovozli yordamchini yoqing.','Savolni tinglang va javobni tanlang.','Qani, boshladik!','Keyingi savolga o‘tamiz.','Uchta ketma-ket to‘g‘ri javob! Barakalla!','Beshta ketma-ket to‘g‘ri javob! Ofarin!','Javob belgilandi.','Topshiriq yakunlandi!','Qizil rangni toping.','Ko‘k rangni toping.','Yashil rangni toping.','Sariq rangni toping.','Doirani toping.','Kvadratni toping.','Uchburchakni toping.',...Array.from({length:5},(_,i)=>(i+1)+' ta nuqtani toping.'),'Boshlash tugmasini bosing.','Buyruqlar qo‘shing.','Missiya bajarildi!','Robot harakatlanmoqda.','Maqsad bajarildi!','Nishonga yetib bormadingiz. Yana urinib ko‘ring.'];
+export const normalize=t=>String(t).trim().replace(/\s+/g,' ').replace(/[’ʻʼ‘]/g,"'");
+export const spoken=t=>normalize(t).replace(/×/g,' karra ').replace(/÷/g,' bo‘luv ').replace(/−/g,' ayiruv ').replace(/\+/g,' qo‘shuv ').replace(/=/g,' teng ').replace(/\?/g,'?');
+export const phrases=[...new Set([...praise,...retry,...guides,...games.flatMap(g=>[g.name,g.description,...g.questions.flatMap(q=>[q[0],...q[1]])]),...lessons.flatMap(l=>[l.title,l.intro,l.example,l.question,...l.choices]),...stories.flatMap(s=>[s.title,...s.text,s.text.join(' '),s.question,...s.choices])].filter(Boolean).map(normalize))];

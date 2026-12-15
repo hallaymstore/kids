@@ -1,3 +1,7 @@
 node_modules/
 .env
 *.sqlite*
+
+.voice-build/
+public/voice/*.wav
+public/voice/*.mp3

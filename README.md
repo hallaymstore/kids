@@ -41,3 +41,6 @@ Non-admin sessions last 90 days and are extended during authenticated activity (
 
 ## 0.6
 Private project portfolios, self-reported daily habits, simulated 50,000 virtual-soum budget, 12 encyclopedia entries, preschool color/shape/count practice, teacher-controlled weekly class schedules with basic overlap checks, school-scoped schedules, class announcements for parents and children, and parent activity summaries. Finance and preschool are browser-only practice; no real money or external sharing. Existing login and educational modules remain unchanged.
+
+## 0.7 Voice coach
+Five original animated characters, Uzbek narration, repeat/mute/voice controls, practice-answer feedback verified server-side, no exam-answer leakage, and preschool prompts. Browser gesture required to enable sound. Open-source OvozAI audio is generated from the pinned Apache-2.0 model at build time (`npm run voices:build`), using a natural and a pitch-adjusted cheerful voice. Optional Azure Speech key/region generate genuine Madina/Sardor audio at build time; not required for deployment. No child profile or teacher-created questions are sent to external TTS; teacher questions use device-local speech if available. See public/voice/NOTICE.txt. Audio build has a fallback, and actual voice quality needs listening tests.

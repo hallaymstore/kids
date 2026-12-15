@@ -1,0 +1,1 @@
+Open-source voice pack: Ovoz TTS v1 by OvozAI / ali10x, Apache-2.0, https://huggingface.co/ali10x/ovoz-tts-v1 . Natural and cheerful pitch variants are synthesized adult-model voices, not recordings of a child. Build script obtains the original LICENSE. Microsoft Madina and Sardor are optional licensed Azure Speech voices, not open source.

@@ -73,6 +73,11 @@ test('real school, parent, child, teacher and admin flow',async(t)=>{
  assert.match((await parent('/kids/assignment/'+aid)).text,/100%/);
  assert.match((await parent('/kids/learn')).text,/Mustaqil ta’lim/);
  assert.match((await parent('/kids/learn/numbers')).text,/Sonlar va xona birliklari/);
+ const wrongFeedback=await parent('/api/coach/check',{kind:'lesson',content:'numbers',index:'0',answer:'1'});assert.equal(wrongFeedback.status,200);assert.equal(JSON.parse(wrongFeedback.text).correct,false);
+ const correctFeedback=await parent('/api/coach/check',{kind:'lesson',content:'numbers',index:'0',answer:'0'});assert.equal(JSON.parse(correctFeedback.text).correct,true);
+ const examFeedback=await parent('/api/coach/check',{kind:'exam',content:zid,index:'0',answer:'2'});assert.equal(examFeedback.status,404);
+ assert.match((await parent('/kids/preschool')).text,/coach\.js/);
+ assert.equal((await parent('/assets/characters/roni-happy.svg')).status,200);
  assert.equal((await parent('/kids/learn/numbers',{answer:'0'})).status,303);
  assert.match((await parent('/kids/learn/numbers')).text,/100%/);
  assert.equal((await parent('/kids/library/seed',{answer:'0'})).status,303);

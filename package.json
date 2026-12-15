@@ -1,6 +1,6 @@
 {
   "name": "hallaym-kids",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,11 +9,16 @@
   "scripts": {
     "start": "node src/server.mjs",
     "test": "node --test",
-    "bot": "node src/bot.mjs"
+    "bot": "node src/bot.mjs",
+    "voices:build": "node scripts/build-voices.mjs",
+    "postinstall": "node scripts/postinstall.mjs"
   },
   "dependencies": {
     "express": "5.1.0",
     "express-rate-limit": "7.5.0",
     "pg": "8.16.3"
+  },
+  "optionalDependencies": {
+    "onnxruntime-node": "1.20.1"
   }
 }
