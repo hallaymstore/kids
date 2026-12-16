@@ -49,3 +49,6 @@ Voice coach follows completed practice questions with the next unanswered questi
 
 ## 0.7.1 device practice
 Public /practice contains anonymous self-study games, lessons and stories. Browser localStorage saves best scores, XP (derived from scores), completion, sound preference and an explicitly saved non-personal draft. Device-only data is not used as authentication or official school results. No credentials, child names, school records or session tokens are written there. Clear control and storage-failure notice included. Data persists across server restarts on the same origin/profile unless browser storage is cleared. Account and school data still require persistent server DB.
+
+## 0.8 Discovery World
+Six child-only interactive activities: schematic solar system, clickable anatomy, empty-board chess movement drills, locally saved shape compositions with SVG export, typing practice and waste sorting. All are educational simulations, not formal assessments. Shared coach voice catalog includes their instructions. Shapes remain on the same browser (no personal information; clear before sharing the device). Chess does not implement a complete game. Existing storage, auth and school records unchanged.

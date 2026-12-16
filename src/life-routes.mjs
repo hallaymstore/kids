@@ -1,8 +1,11 @@
 import {id,clean,date} from './security.mjs';
 import * as v from './views/life.mjs';
+import {discovery,discoveryPage} from './views/discovery.mjs';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tashkent',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const timeOk=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 export function installLife(app,{q,one,page,fail,role,childOnly,redirect,ownClass}){
+ app.get('/kids/discovery',childOnly,(req,res)=>page(req,res,'Kashfiyotlar olami',discovery()));
+ app.get('/kids/discovery/:id',childOnly,(req,res)=>{const view=discoveryPage(req.params.id);if(!view)return fail(req,res,'Mashg‘ulot topilmadi.',404);page(req,res,'Kashfiyot',view)});
  for(const [path,title,view] of [['finance','Kids Finance',v.finance],['encyclopedia','Ensiklopediya',v.encyclopedia],['preschool','Kichkintoylar',v.preschool]])app.get('/kids/'+path,childOnly,(req,res)=>page(req,res,title,view()));
  app.get('/kids/projects',childOnly,async(req,res)=>page(req,res,'Loyihalar',v.projects(req.user,await q('SELECT * FROM child_projects WHERE child_id=? ORDER BY created DESC',[req.child.id]))));
  app.post('/kids/projects',childOnly,async(req,res)=>{const title=clean(req.body.title),body=clean(req.body.body,2000),category=clean(req.body.category);if(!title||!body||!['science','art','tech','community','other'].includes(category))return fail(req,res,'Loyiha ma’lumotlarini tekshiring.');if(Number((await one('SELECT COUNT(*) AS n FROM child_projects WHERE child_id=?',[req.child.id])).n)>=50)return fail(req,res,'Loyihalar limiti.');await q('INSERT INTO child_projects VALUES(?,?,?,?,?,?,?)',[id(),req.child.id,title,category,body,'doing',date()]);redirect(res,'/kids/projects')});
