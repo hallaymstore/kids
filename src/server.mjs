@@ -33,7 +33,7 @@ const envAdmin=clean(process.env.ADMIN_EMAIL,200).toLowerCase(),envPass=process.
 if(envAdmin&&envPass&&envPass.length>=14&&!(await one('SELECT id FROM accounts WHERE email=?',[envAdmin])))await q('INSERT INTO accounts(id,name,email,password,role,status,created) VALUES(?,?,?,?,?,?,?)',[id(),'Platforma administratori',envAdmin,passwordHash(envPass),'admin','active',date()]);
 app.use((req,res,next)=>{res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"});next()});
 app.use('/assets',express.static(new URL('../public/',import.meta.url).pathname,{maxAge:'1h'}));
-app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.7.1',persistent:db.persistent})});
+app.get('/health',async(req,res)=>{await q('SELECT 1');res.json({ok:true,version:'0.7.2',persistent:db.persistent})});
 app.use(express.urlencoded({extended:false,limit:'128kb'}));
 const authPath=req=>['/login','/register'].includes(req.path);
 const browserNavigation=req=>req.get('sec-fetch-mode')==='navigate'||req.get('sec-fetch-dest')==='document';
@@ -44,12 +44,11 @@ app.use(async(req,res,next)=>{
  const raw=cookieValue(req);
  if(raw&&/^[a-f0-9]{64}$/.test(raw)){
  const s=await one('SELECT s.*,a.name,a.email,a.role,a.school_id,a.status FROM sessions s JOIN accounts a ON a.id=s.user_id WHERE s.token=? AND s.expires>?',[hashToken(raw),date()]);
- if(s&&s.status==='active'){req.user={id:s.user_id,name:s.name,email:s.email,role:s.role,school_id:s.school_id,child_id:s.child_id,csrf:s.csrf,token:s.token};if(s.child_id){req.child=await one('SELECT * FROM children WHERE id=? AND parent_id=?',[s.child_id,s.user_id]);if(!req.child)req.user=null;}}
+ if(s&&s.status==='active'){req.user={id:s.user_id,name:s.name,email:s.email,role:s.role,school_id:s.school_id,child_id:s.child_id,csrf:s.csrf,token:s.token,expires:s.expires};if(s.child_id){req.child=await one('SELECT * FROM children WHERE id=? AND parent_id=?',[s.child_id,s.user_id]);if(!req.child)req.user=null;}}
  }
  if(raw&&!req.user){req.expiredSession=true;res.clearCookie('kids_session',cookieOptions(req));}
  if(req.user&&req.method==='GET'&&req.user.role!=='admin'){
-  const expiry=await one('SELECT expires FROM sessions WHERE token=?',[req.user.token]);
-  if(expiry&&Date.parse(expiry.expires)-Date.now()<89*dayMs){await q('UPDATE sessions SET expires=? WHERE token=?',[new Date(Date.now()+sessionLifetime(req.user.role)).toISOString(),req.user.token]);rememberCookie(req,res,raw,req.user.role);}
+  if(Date.parse(req.user.expires)-Date.now()<89*dayMs){await q('UPDATE sessions SET expires=? WHERE token=?',[new Date(Date.now()+sessionLifetime(req.user.role)).toISOString(),req.user.token]);rememberCookie(req,res,raw,req.user.role);}
  }
  if(req.method==='POST'){
   const origin=req.get('origin'),site=req.get('sec-fetch-site');
@@ -94,7 +93,7 @@ app.post('/register',authRate,async(req,res)=>{
  await session(req,res,user);redirect(res,'/parent/children');
 });
 app.post('/login',authRate,async(req,res)=>{
- if(req.user)return redirect(res,home(req.user));const email=clean(req.body.email,200).toLowerCase(),pass=clean(req.body.password,128);
+ if(req.user)return redirect(res,home(req.user));const email=clean(req.body.email,200).toLowerCase();
  // Passwords may include spaces; use original bounded input.
  const raw=typeof req.body.password==='string'&&req.body.password.length<=128?req.body.password:'';
  if(locked(email))return fail(req,res,'Ko‘p noto‘g‘ri urinish. 15 daqiqadan keyin qayta urinib ko‘ring.',429);

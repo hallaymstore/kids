@@ -21,18 +21,30 @@ const schema=[
 'CREATE TABLE IF NOT EXISTS class_notices (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, title TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL)'
 ];
 export async function openDb(){
- const d1=process.env.D1_ACCOUNT_ID&&process.env.D1_DATABASE_ID&&process.env.D1_API_TOKEN;
+ const bridge=process.env.KIDS_STORAGE_URL;
+ const bridgeKey=process.env.KIDS_STORAGE_SECRET;
+ if(bridge||bridgeKey){
+  if(!bridge||!bridgeKey||!/^[a-f0-9]{64}$/.test(bridgeKey)||new URL(bridge).protocol!=='https:')throw new Error('Invalid Kids storage configuration');
+ }
+ const d1=!bridge&&process.env.D1_ACCOUNT_ID&&process.env.D1_DATABASE_ID&&process.env.D1_API_TOKEN;
  const anyD1=process.env.D1_ACCOUNT_ID||process.env.D1_DATABASE_ID||process.env.D1_API_TOKEN;
- if(anyD1&&!d1)throw new Error('Incomplete D1 configuration');
- const pool=!d1&&process.env.DATABASE_URL?new pg.Pool({connectionString:process.env.DATABASE_URL,max:8}):null;
- const local=pool||d1?null:new DatabaseSync(process.env.DATA_PATH || (process.env.RENDER?':memory:':'kids.sqlite'));
+ if(!bridge&&anyD1&&!d1)throw new Error('Incomplete D1 configuration');
+ const pool=!bridge&&!d1&&process.env.DATABASE_URL?new pg.Pool({connectionString:process.env.DATABASE_URL,max:8}):null;
+ const local=pool||d1||bridge?null:new DatabaseSync(process.env.DATA_PATH || (process.env.RENDER?':memory:':'kids.sqlite'));
  if(local)local.exec('PRAGMA foreign_keys=ON');
  const q=async(sql,args=[])=>{
+  if(bridge){
+   const r=await fetch(bridge,{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+bridgeKey,'Content-Type':'application/json'},body:JSON.stringify({sql,params:args}),signal:AbortSignal.timeout(12000)});
+   if(!r.ok)throw new Error('Kids storage request failed');
+   const data=await r.json();
+   if(!data.ok||!Array.isArray(data.results))throw new Error('Invalid Kids storage response');
+   return data.results;
+  }
   if(d1){const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(process.env.D1_ACCOUNT_ID)+'/d1/database/'+encodeURIComponent(process.env.D1_DATABASE_ID)+'/query',{method:'POST',headers:{Authorization:'Bearer '+process.env.D1_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql,params:args}),signal:AbortSignal.timeout(15000)});const data=await r.json();if(!r.ok||!data.success||!data.result?.[0]?.success)throw new Error('D1 query failed');return data.result[0].results||[];}
   if(pool){let i=0;return (await pool.query(sql.replace(/\?/g,()=>'$'+(++i)),args)).rows;}
   if(/^\s*(SELECT|WITH)/i.test(sql))return local.prepare(sql).all(...args);
   local.prepare(sql).run(...args);return [];
  };
  for(const s of schema)await q(s);
- return {q,one:async(s,a=[])=>(await q(s,a))[0],persistent:!!d1||!!pool||(!process.env.RENDER&&process.env.DATA_PATH!==':memory:'),close:async()=>pool?pool.end():local?.close()};
+ return {q,one:async(s,a=[])=>(await q(s,a))[0],persistent:!!bridge||!!d1||!!pool||(!process.env.RENDER&&process.env.DATA_PATH!==':memory:'),close:async()=>pool?pool.end():local?.close()};
 }
